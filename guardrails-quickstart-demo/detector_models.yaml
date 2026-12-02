@@ -9,7 +9,7 @@ metadata:
     opendatahub.io/dashboard: 'true'
 spec:
   annotations:
-    prometheus.io/port: '8080'
+    prometheus.io/port: '8000'
     prometheus.io/path: '/metrics'
   multiModel: false
   supportedModelFormats:
@@ -17,7 +17,7 @@ spec:
       name: guardrails-detector-huggingface
   containers:
     - name: kserve-container
-      image: quay.io/rgeada/guardrails-detector-huggingface:latest
+      image: quay.io/trustyai/guardrails-detector-huggingface-runtime:latest
       command:
         - uvicorn
         - app:app
@@ -35,6 +35,10 @@ spec:
           value: /mnt/models
         - name: HF_HOME
           value: /tmp/hf_home
+        - name: DETECTOR_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
       ports:
         - containerPort: 8000
           protocol: TCP
