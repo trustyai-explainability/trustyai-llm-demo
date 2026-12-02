@@ -1,0 +1,34 @@
+# EvalHub instance managed by the TrustyAI operator (PyRIT quickstart).
+#
+# Prerequisites:
+# - Red Hat OpenShift AI (or ODH) with the TrustyAI component set to "Managed"
+#   in the DataScienceCluster.
+# - The pyrit provider ConfigMap applied in the operator namespace
+#   (see pyrit-provider-configmap.yaml).
+#
+# Apply with:
+#   oc new-project evalhub
+#   oc label namespace evalhub evalhub.trustyai.opendatahub.io/tenant=true
+#   oc apply -f evalhub.yaml
+#
+# The tenant label is required: evaluation jobs run in tenant-labelled
+# namespaces, and API requests carry the namespace in the X-Tenant header.
+apiVersion: trustyai.opendatahub.io/v1alpha1
+kind: EvalHub
+metadata:
+  name: evalhub
+  namespace: evalhub
+spec:
+  replicas: 1
+  database:
+    type: sqlite
+  providers:
+    - pyrit
+  env:
+    - name: LOG_LEVEL
+      value: "INFO"
+    # Optional: point EvalHub at an MLflow tracking server (see mlflow.yaml).
+    # Jobs that carry an `experiment` config will log metrics there.
+    # Remove this if you skip MLflow, and also omit experiment= in the notebook.
+    - name: MLFLOW_TRACKING_URI
+      value: "http://mlflow.evalhub.svc.cluster.local:5000"
