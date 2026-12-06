@@ -84,7 +84,8 @@ data:
     runtime:
       k8s:
         image: quay.io/evalhub/community-pyrit:latest
-        image_pull_policy: Always
+        # EvalHub enum is lowercase (always | if_not_present), not K8s Always/IfNotPresent.
+        image_pull_policy: always
         entrypoint:
           - python
           - main.py

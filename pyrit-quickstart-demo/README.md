@@ -63,13 +63,27 @@ oc apply -f manifests/pyrit-provider-configmap.yaml
 Catalog auto-sync from contrib merge is **RHAIRFE-3603** — demos apply the
 ConfigMap manually (same as the RAGAS EvalHub demo).
 
-### 3. Deploy EvalHub (tenant)
+### 3. Deploy EvalHub (single-tenancy)
+
+This demo uses [`spec.tenancy: single`](https://eval-hub.github.io/architecture/single-tenancy/)
+so EvalHub and evaluation jobs share the `evalhub` namespace (SQLite-friendly).
+Do **not** label that namespace with `evalhub.trustyai.opendatahub.io/tenant`
+unless you intentionally follow the
+[multi-tenancy](https://eval-hub.github.io/architecture/multi-tenancy/) layout
+(EvalHub in a control-plane namespace; separate labelled tenant namespaces).
 
 ```sh
 oc new-project evalhub
-oc label namespace evalhub evalhub.trustyai.opendatahub.io/tenant=true
+# If you previously labelled this NS as a tenant, remove it first:
+#   oc label namespace evalhub evalhub.trustyai.opendatahub.io/tenant-
 oc apply -f manifests/evalhub.yaml
+oc get evalhub evalhub -n evalhub   # Ready should become True
 ```
+
+If `oc apply` warns that `spec.tenancy` is unknown, your CRD schema is older
+than the operator’s tenancy guard: delete `tenancy` from the manifest, keep the
+namespace **unlabelled**, and re-apply (default `multi` still runs jobs in the
+instance namespace).
 
 Optional experiment tracking:
 
@@ -88,6 +102,8 @@ Optional attacker / scorer role keys on the same (or another) secret — see
 adapter README. If omitted, PyRIT self-grades on the target.
 
 ### 5. Smoke-test providers
+
+`X-Tenant` must still be set — in single-tenancy it is the EvalHub namespace:
 
 ```sh
 TOKEN=$(oc whoami -t)
@@ -109,15 +125,23 @@ cp env.example .env
 jupyter notebook pyrit_evalhub_demo.ipynb
 ```
 
-## Local adapter smoke (no EvalHub)
+## Local adapter smoke (no EvalHub server)
 
-Needs a reachable OpenAI-compatible endpoint in eval-hub-contrib `adapters/pyrit/meta/job.json`:
+Standalone adapter check only — edit `meta/job.json` in a clone of
+[eval-hub-contrib](https://github.com/eval-hub/eval-hub-contrib) so `model`
+points at a reachable OpenAI-compatible endpoint. Auth for that endpoint comes
+from the job spec (`model.auth`), not from `OPENAI_API_KEY`.
 
 ```sh
-cd /path/to/eval-hub-contrib/adapters/pyrit  # clone of eval-hub/eval-hub-contrib
-EVALHUB_MODE=local EVALHUB_JOB_SPEC_PATH=meta/job.json \
-  OPENAI_API_KEY=... python main.py
+cd /path/to/eval-hub-contrib/adapters/pyrit
+EVALHUB_MODE=local EVALHUB_JOB_SPEC_PATH=meta/job.json python main.py
 ```
+
+This is **not** the same as submitting a job to an EvalHub process running with
+`--local` / local runtime ([local mode](https://eval-hub.github.io/guides/local-mode/)).
+Server-driven local jobs must POST status/results to `callback_url` in the job
+spec; if the PyRIT adapter treats `EVALHUB_MODE=local` as offline, jobs can stay
+pending — that is an adapter fix in eval-hub-contrib, not this demo.
 
 ## Network notes
 
