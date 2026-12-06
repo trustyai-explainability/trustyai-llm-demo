@@ -42,30 +42,20 @@ oc apply -f manifests/ragas-provider-configmap.yaml
 
 ### 3. Deploy EvalHub
 
-This demo uses [`spec.tenancy: single`](https://eval-hub.github.io/architecture/single-tenancy/)
-so EvalHub and evaluation jobs share the `evalhub` namespace. Do **not** label
-that namespace with `evalhub.trustyai.opendatahub.io/tenant` under default
-multi-tenancy — that triggers `InvalidPlacement`
-([tenancy overview](https://eval-hub.github.io/architecture/tenancy/)).
-
 ```sh
 oc new-project evalhub
-# If you previously labelled this NS as a tenant, remove it first:
-#   oc label namespace evalhub evalhub.trustyai.opendatahub.io/tenant-
+oc label namespace evalhub evalhub.trustyai.opendatahub.io/tenant=true
 oc apply -f manifests/evalhub.yaml
 ```
 
-Every API request still carries `X-Tenant: evalhub` (the instance namespace).
-After a minute:
+The tenant label is required — evaluation jobs run in tenant-labelled
+namespaces, and every API request carries the namespace as the `X-Tenant`
+header. After a minute:
 
 ```sh
-oc get evalhub evalhub -n evalhub   # Ready True
-oc get pods -n evalhub              # evalhub pod Running
-oc get route evalhub -n evalhub     # external API URL
+oc get pods -n evalhub          # evalhub pod Running
+oc get route evalhub -n evalhub # external API URL
 ```
-
-If `oc apply` warns that `spec.tenancy` is unknown, omit that field, keep the
-namespace unlabelled, and re-apply.
 
 ### 4. Object storage for test datasets
 

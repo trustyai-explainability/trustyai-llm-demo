@@ -8,24 +8,17 @@
 #
 # Apply with:
 #   oc new-project evalhub
+#   oc label namespace evalhub evalhub.trustyai.opendatahub.io/tenant=true
 #   oc apply -f evalhub.yaml
 #
-# Use single-tenancy for this demo (EvalHub + jobs in the same namespace).
-# Do NOT label the EvalHub namespace with evalhub.trustyai.opendatahub.io/tenant
-# while leaving the default multi-tenancy mode — that triggers InvalidPlacement.
-# See: https://eval-hub.github.io/architecture/single-tenancy/
-#
-# API clients still send X-Tenant set to this namespace (evalhub).
+# The tenant label is required: evaluation jobs run in tenant-labelled
+# namespaces, and API requests carry the namespace in the X-Tenant header.
 apiVersion: trustyai.opendatahub.io/v1alpha1
 kind: EvalHub
 metadata:
   name: evalhub
   namespace: evalhub
 spec:
-  # Demo / single-team layout: serve only this namespace.
-  # If your CRD rejects this field (older schema), omit it AND do not add the
-  # tenant label on this namespace — default multi mode can still run jobs here.
-  tenancy: single
   replicas: 1
   # sqlite is fine for evaluation/PoC use; switch to postgresql (with a
   # secret reference) for production deployments.
