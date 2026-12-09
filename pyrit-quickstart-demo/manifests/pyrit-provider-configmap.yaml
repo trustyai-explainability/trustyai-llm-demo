@@ -7,7 +7,7 @@
 #   trustyai.opendatahub.io/evalhub-provider-name=<id>
 #
 # Catalog sync from contrib (RHAIRFE-3603) is separate — for demos, apply
-# this ConfigMap manually (same pattern as rag-eval-evalhub-demo).
+# this ConfigMap manually.
 #
 # IMPORTANT: update runtime.k8s.image if your cluster cannot pull
 # quay.io/evalhub/community-pyrit:latest. To build into the internal registry:

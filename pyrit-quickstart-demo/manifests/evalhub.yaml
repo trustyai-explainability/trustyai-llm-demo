@@ -34,8 +34,10 @@ spec:
   env:
     - name: LOG_LEVEL
       value: "INFO"
-    # Optional: point EvalHub at an MLflow tracking server (see mlflow.yaml).
-    # Jobs that carry an `experiment` config will log metrics there.
-    # Remove this if you skip MLflow, and also omit experiment= in the notebook.
+    # Platform MLflow (RHOAI). Requires the DSC mlflowoperator component Managed.
+    # Jobs that carry an `experiment` config log metrics into the tenant workspace
+    # (this namespace). View runs in the dashboard: /mlflow?workspace=evalhub
+    # ODH: use https://mlflow.opendatahub.svc.cluster.local:8443 instead.
+    # Skip experiment tracking: remove this env var and leave EXPERIMENT_NAME empty.
     - name: MLFLOW_TRACKING_URI
-      value: "http://mlflow.evalhub.svc.cluster.local:5000"
+      value: "https://mlflow.redhat-ods-applications.svc.cluster.local:8443"

@@ -6,16 +6,13 @@
 Hands-on companion for the [PyRIT adapter](https://github.com/eval-hub/eval-hub-contrib/tree/main/adapters/pyrit) in eval-hub-contrib.
 Submit a headless `pyrit_scan` job through EvalHub (TrustyAI’s evaluation API)
 against an OpenAI-compatible chat endpoint, then read `pass_rate` /
-`attack_success_rate`.
-
-This follows the same shape as the [RAGAS EvalHub demo](https://github.com/trustyai-explainability/trustyai-llm-demo/tree/main/rag-eval-evalhub-demo)
-(provider ConfigMap → EvalHub CR → notebook + SDK), not the Garak KFP client
-package — PyRIT runs as an EvalHub Kubernetes Job via `FrameworkAdapter`.
+`attack_success_rate`. PyRIT runs as an EvalHub Kubernetes Job via
+`FrameworkAdapter` (provider ConfigMap → EvalHub CR → notebook + SDK).
 
 | Artifact | Purpose |
 |----------|---------|
-| [`pyrit_evalhub_demo.ipynb`](pyrit_evalhub_demo.ipynb) | EvalHub walkthrough (RAGAS-demo style): configure → submit → wait → scores → MLflow |
-| [`manifests/`](manifests/) | Provider ConfigMap, EvalHub CR, optional MLflow |
+| [`pyrit_evalhub_demo.ipynb`](pyrit_evalhub_demo.ipynb) | EvalHub walkthrough: configure → submit → wait → scores → platform MLflow |
+| [`manifests/`](manifests/) | Provider ConfigMap + EvalHub CR (uses RHOAI platform MLflow) |
 | [`env.example`](env.example) | Credentials + model endpoint template |
 
 ## Metric semantics
@@ -43,12 +40,21 @@ Keep `max_objectives` small for live demos.
 
 Assumes OpenShift with Red Hat OpenShift AI and a logged-in `oc` session.
 
-### 1. Enable TrustyAI
+### 1. Enable TrustyAI (and platform MLflow)
 
 ```sh
-oc get datasciencecluster -o jsonpath='{.items[0].spec.components.trustyai.managementState}'
+oc get datasciencecluster -o jsonpath='{.items[0].spec.components.trustyai.managementState}{"\n"}'
+# should print: Managed
+
+# Optional but recommended for experiment tracking — RHOAI platform MLflow
+# (PostgreSQL-backed, dashboard at /mlflow?workspace=<namespace>).
+oc get datasciencecluster -o jsonpath='{.items[0].spec.components.mlflowoperator.managementState}{"\n"}'
 # should print: Managed
 ```
+
+If `mlflowoperator` is `Removed`, either set it to `Managed` or remove
+`MLFLOW_TRACKING_URI` from `manifests/evalhub.yaml` and leave `EXPERIMENT_NAME`
+empty in the notebook (scan metrics still work without MLflow).
 
 ### 2. Register the PyRIT provider
 
@@ -60,8 +66,8 @@ Edit `manifests/pyrit-provider-configmap.yaml` if you need a different
 oc apply -f manifests/pyrit-provider-configmap.yaml
 ```
 
-Catalog auto-sync from contrib merge is **RHAIRFE-3603** — demos apply the
-ConfigMap manually (same as the RAGAS EvalHub demo).
+Catalog auto-sync from contrib merge is **RHAIRFE-3603** — this demo applies
+the ConfigMap manually.
 
 ### 3. Deploy EvalHub (single-tenancy)
 
@@ -85,11 +91,13 @@ than the operator’s tenancy guard: delete `tenancy` from the manifest, keep th
 namespace **unlabelled**, and re-apply (default `multi` still runs jobs in the
 instance namespace).
 
-Optional experiment tracking:
-
-```sh
-oc apply -n evalhub -f manifests/mlflow.yaml
-```
+Experiment tracking uses the **platform MLflow** service (not a demo SQLite
+deploy). `evalhub.yaml` sets `MLFLOW_TRACKING_URI` to
+`https://mlflow.redhat-ods-applications.svc.cluster.local:8443`. After jobs
+run with `experiment=` set, open the RHOAI dashboard
+`/mlflow?workspace=evalhub` (workspace = tenant namespace). The platform
+service authenticates with Kubernetes bearer tokens (`--app-name=kubernetes-auth`);
+EvalHub must present a token that can access that workspace/namespace.
 
 ### 4. Target model auth secret
 
