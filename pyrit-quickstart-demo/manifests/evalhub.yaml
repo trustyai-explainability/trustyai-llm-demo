@@ -37,7 +37,9 @@ spec:
     # Platform MLflow (RHOAI). Requires the DSC mlflowoperator component Managed.
     # Jobs that carry an `experiment` config log metrics into the tenant workspace
     # (this namespace). View runs in the dashboard: /mlflow?workspace=evalhub
-    # ODH: use https://mlflow.opendatahub.svc.cluster.local:8443 instead.
+    # The /mlflow path prefix is required — without it job submission fails with
+    # mlflow_request_failed: Workspace context is required for this request.
+    # ODH: use https://mlflow.opendatahub.svc.cluster.local:8443/mlflow instead.
     # Skip experiment tracking: remove this env var and leave EXPERIMENT_NAME empty.
     - name: MLFLOW_TRACKING_URI
-      value: "https://mlflow.redhat-ods-applications.svc.cluster.local:8443"
+      value: "https://mlflow.redhat-ods-applications.svc.cluster.local:8443/mlflow"

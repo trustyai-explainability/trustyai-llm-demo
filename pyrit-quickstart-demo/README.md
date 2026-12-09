@@ -93,8 +93,10 @@ instance namespace).
 
 Experiment tracking uses the **platform MLflow** service (not a demo SQLite
 deploy). `evalhub.yaml` sets `MLFLOW_TRACKING_URI` to
-`https://mlflow.redhat-ods-applications.svc.cluster.local:8443`. After jobs
-run with `experiment=` set, open the RHOAI dashboard
+`https://mlflow.redhat-ods-applications.svc.cluster.local:8443/mlflow`
+(the `/mlflow` prefix is required — without it jobs fail with
+`mlflow_request_failed: Workspace context is required for this request`).
+After jobs run with `experiment=` set, open the RHOAI dashboard
 `/mlflow?workspace=evalhub` (workspace = tenant namespace). The platform
 service authenticates with Kubernetes bearer tokens (`--app-name=kubernetes-auth`);
 EvalHub must present a token that can access that workspace/namespace.
