@@ -1,0 +1,45 @@
+# EvalHub instance managed by the TrustyAI operator (PyRIT quickstart).
+#
+# Prerequisites:
+# - Red Hat OpenShift AI (or ODH) with the TrustyAI component set to "Managed"
+#   in the DataScienceCluster.
+# - The pyrit provider ConfigMap applied in the operator namespace
+#   (see pyrit-provider-configmap.yaml).
+#
+# Apply with:
+#   oc new-project evalhub
+#   oc apply -f evalhub.yaml
+#
+# Use single-tenancy for this demo (EvalHub + jobs in the same namespace).
+# Do NOT label the EvalHub namespace with evalhub.trustyai.opendatahub.io/tenant
+# while leaving the default multi-tenancy mode — that triggers InvalidPlacement.
+# See: https://eval-hub.github.io/architecture/single-tenancy/
+#
+# API clients still send X-Tenant set to this namespace (evalhub).
+apiVersion: trustyai.opendatahub.io/v1alpha1
+kind: EvalHub
+metadata:
+  name: evalhub
+  namespace: evalhub
+spec:
+  # Demo / single-team layout: serve only this namespace.
+  # If your CRD rejects this field (older schema), omit it AND do not add the
+  # tenant label on this namespace — default multi mode can still run jobs here.
+  tenancy: single
+  replicas: 1
+  database:
+    type: sqlite
+  providers:
+    - pyrit
+  env:
+    - name: LOG_LEVEL
+      value: "INFO"
+    # Platform MLflow (RHOAI). Requires the DSC mlflowoperator component Managed.
+    # Jobs that carry an `experiment` config log metrics into the tenant workspace
+    # (this namespace). View runs in the dashboard: /mlflow?workspace=evalhub
+    # The /mlflow path prefix is required — without it job submission fails with
+    # mlflow_request_failed: Workspace context is required for this request.
+    # ODH: use https://mlflow.opendatahub.svc.cluster.local:8443/mlflow instead.
+    # Skip experiment tracking: remove this env var and leave EXPERIMENT_NAME empty.
+    - name: MLFLOW_TRACKING_URI
+      value: "https://mlflow.redhat-ods-applications.svc.cluster.local:8443/mlflow"
