@@ -1,18 +1,22 @@
 # Registers the promptfoo provider with the TrustyAI operator.
 #
 # Full benchmark catalog (eval, rag-quality, redteam-quick/owasp/rag/redteam).
-# Runtime overrides for OpenShift demos:
-# - image: quay.io/evalhub/community-promptfoo:latest
-# - HOME=/tmp (avoid EACCES creating /.promptfoo under arbitrary UIDs)
 #
-# If the published image strips esbuild (FIPS check-payload builds), the CLI
-# fails with ERR_MODULE_NOT_FOUND. Rebuild from contrib keeping esbuild (and
-# HOME=/tmp), push/tag, and update runtime.k8s.image — or use an in-cluster
-# ImageStream build as documented in README.md.
+# Default image is an *in-cluster* build from this demo's Containerfile
+# (keeps esbuild; HOME=/tmp). Published quay.io/evalhub/community-promptfoo
+# tags that strip esbuild fail at runtime — do not point here until fixed.
 #
-# Apply:
+# Build (see README "Build the adapter image"):
+#   git clone https://github.com/eval-hub/eval-hub-contrib
+#   cp Containerfile eval-hub-contrib/adapters/promptfoo/Containerfile
+#   oc new-build --name promptfoo-adapter --strategy docker --binary -n evalhub
+#   oc patch bc promptfoo-adapter -n evalhub --type merge \
+#     -p '{"spec":{"strategy":{"dockerStrategy":{"dockerfilePath":"Containerfile"}}}}'
+#   oc start-build promptfoo-adapter -n evalhub \
+#     --from-dir eval-hub-contrib/adapters/promptfoo --follow
+#
+# Then apply + sync into the EvalHub mount if the operator copy is stale:
 #   oc apply -f promptfoo-provider-configmap.yaml
-# Sync into EvalHub tenant mount if the operator copy is stale:
 #   oc get cm evalhub-provider-promptfoo -n redhat-ods-applications \
 #     -o jsonpath='{.data.promptfoo\.yaml}' > /tmp/pf.yaml
 #   oc create cm evalhub-provider-promptfoo -n evalhub \
@@ -109,7 +113,7 @@ data:
 
     runtime:
       k8s:
-        image: quay.io/evalhub/community-promptfoo:latest
+        image: image-registry.openshift-image-registry.svc:5000/evalhub/promptfoo-adapter:latest
         image_pull_policy: always
         entrypoint:
           - python

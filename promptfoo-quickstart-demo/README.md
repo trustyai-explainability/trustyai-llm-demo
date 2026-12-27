@@ -49,19 +49,37 @@ Keep suites small for live demos — start with `-quick`.
 
 The provider ConfigMap must advertise only benchmarks the **job image** implements.
 
-This demo’s ConfigMap defaults to:
+This demo defaults `runtime.k8s.image` to the **in-cluster** ImageStream:
 
-`quay.io/evalhub/community-promptfoo:latest`
+`image-registry.openshift-image-registry.svc:5000/evalhub/promptfoo-adapter:latest`
 
-with `HOME=/tmp` (avoids `EACCES` creating `/.promptfoo`) and the full suite list
-above. **Important:** some published tags strip `esbuild` for FIPS check-payload
-and then fail at runtime with `ERR_MODULE_NOT_FOUND`. If that happens, rebuild
-from eval-hub-contrib **keeping esbuild**, set `HOME=/tmp`, push (or build into
-an in-cluster ImageStream), and update `runtime.k8s.image`.
+built from [`Containerfile`](Containerfile) (keeps `esbuild`; sets `HOME=/tmp`).
+Published `quay.io/evalhub/community-promptfoo` tags that strip `esbuild` for
+FIPS check-payload fail at runtime with `ERR_MODULE_NOT_FOUND` — do not point
+here until those tags are fixed.
 
 If you point `runtime.k8s.image` at an older image that only implements
 `promptfoo-eval` + `promptfoo-redteam`, trim the ConfigMap benchmarks to match
 or you will get `Unsupported benchmark_id`.
+
+### Build the adapter image
+
+Build context is the contrib adapter directory (`main.py` + `requirements.txt`).
+Copy this demo’s Containerfile over the upstream one so esbuild and `HOME=/tmp`
+are preserved:
+
+```sh
+git clone https://github.com/eval-hub/eval-hub-contrib
+cp promptfoo-quickstart-demo/Containerfile \
+  eval-hub-contrib/adapters/promptfoo/Containerfile
+
+oc new-project evalhub   # skip if it already exists
+oc new-build --name promptfoo-adapter --strategy docker --binary -n evalhub
+oc patch bc promptfoo-adapter -n evalhub --type merge \
+  -p '{"spec":{"strategy":{"dockerStrategy":{"dockerfilePath":"Containerfile"}}}}'
+oc start-build promptfoo-adapter -n evalhub \
+  --from-dir eval-hub-contrib/adapters/promptfoo --follow
+```
 
 After editing the system ConfigMap, also sync the copy mounted into EvalHub:
 
@@ -79,26 +97,28 @@ oc delete pod -n evalhub -l app=evalhub   # remount; or delete the evalhub-* ser
 
 Assumes OpenShift with Red Hat OpenShift AI and a logged-in `oc` session.
 
-### 1. Enable TrustyAI (and platform MLflow)
+### 1. Enable TrustyAI (and optionally platform MLflow)
 
 ```sh
 oc get datasciencecluster -o jsonpath='{.items[0].spec.components.trustyai.managementState}{"\n"}'
 # should print: Managed
 
-# Optional but recommended for experiment tracking — RHOAI platform MLflow
+# Optional — RHOAI platform MLflow for experiment tracking
 # (PostgreSQL-backed, dashboard at /mlflow?workspace=<namespace>).
 oc get datasciencecluster -o jsonpath='{.items[0].spec.components.mlflowoperator.managementState}{"\n"}'
-# should print: Managed
+# Managed = you can uncomment MLFLOW_TRACKING_URI in evalhub.yaml
+# Removed  = leave it commented; keep EXPERIMENT_NAME empty
 ```
 
-If `mlflowoperator` is `Removed`, either set it to `Managed` or remove
-`MLFLOW_TRACKING_URI` from `manifests/evalhub.yaml` and leave `EXPERIMENT_NAME`
-empty in the notebook (scan metrics still work without MLflow).
+`manifests/evalhub.yaml` leaves `MLFLOW_TRACKING_URI` **commented out** by
+default so first runs succeed without MLflow. Scan metrics still work. To enable
+tracking: set `mlflowoperator` to `Managed`, uncomment the env var, and set
+`EXPERIMENT_NAME` in `.env` / the notebook.
 
 ### 2. Register the promptfoo provider
 
-Edit `manifests/promptfoo-provider-configmap.yaml` if you need a different
-`runtime.k8s.image`, then apply and sync as in **Image ↔ catalog** above.
+Build the adapter image (above), then apply and sync the ConfigMap as in
+**Image ↔ catalog**. Edit `runtime.k8s.image` only if you push elsewhere.
 
 ### 3. Deploy EvalHub (single-tenancy)
 
@@ -130,9 +150,9 @@ than the operator’s tenancy guard: delete `tenancy` from the manifest, keep th
 namespace **unlabelled**, and re-apply (default `multi` still runs jobs in the
 instance namespace).
 
-Experiment tracking uses the **platform MLflow** service (not a demo SQLite
-deploy). `evalhub.yaml` sets `MLFLOW_TRACKING_URI` to
-`https://mlflow.redhat-ods-applications.svc.cluster.local:8443/mlflow`
+Experiment tracking (optional) uses the **platform MLflow** service (not a demo
+SQLite deploy). When enabled, uncomment `MLFLOW_TRACKING_URI` in `evalhub.yaml`
+to `https://mlflow.redhat-ods-applications.svc.cluster.local:8443/mlflow`
 (the `/mlflow` prefix is required — without it jobs fail with
 `mlflow_request_failed: Workspace context is required for this request`).
 After jobs run with `experiment=` set, open the RHOAI dashboard

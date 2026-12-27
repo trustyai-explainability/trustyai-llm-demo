@@ -1,0 +1,67 @@
+# Demo/runtime Containerfile for the promptfoo EvalHub adapter.
+#
+# Based on eval-hub-contrib/adapters/promptfoo/Containerfile, with two fixes
+# required for OpenShift jobs:
+#   1. Keep esbuild — promptfoo's CLI imports it via tsx; stripping it for
+#      FIPS check-payload breaks runtime with ERR_MODULE_NOT_FOUND.
+#   2. HOME=/tmp — OpenShift assigns an arbitrary UID; without HOME, promptfoo
+#      tries mkdir '/.promptfoo' and fails with EACCES.
+#
+# Build context must be the contrib adapter directory (main.py + requirements.txt):
+#   oc start-build promptfoo-adapter -n evalhub \
+#     --from-dir /path/to/eval-hub-contrib/adapters/promptfoo --follow
+# See README.md "Build the adapter image".
+
+ARG BASE_IMAGE=registry.access.redhat.com/ubi9/ubi-minimal:latest
+FROM ${BASE_IMAGE}
+
+# Keep in sync with adapters/promptfoo/main.py PROMPTFOO_VERSION in eval-hub-contrib.
+ARG PROMPTFOO_VERSION=0.123.1
+
+WORKDIR /app
+
+USER 0
+
+# Strip unused native/tooling binaries that fail check-payload (OpenAI Codex
+# musl binaries, Playwright cache, Claude agent SDK). Keep esbuild — required
+# at runtime by promptfoo via tsx.
+#
+# PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 stops Chromium/ffmpeg from being fetched
+# during npm install.
+RUN microdnf -y module enable nodejs:24 \
+    && microdnf -y install \
+        nodejs \
+        python3.12 \
+        python3.12-pip \
+        shadow-utils \
+    && microdnf clean all \
+    && ln -sf /usr/bin/python3.12 /usr/bin/python \
+    && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install -g "promptfoo@${PROMPTFOO_VERSION}" \
+    && npm cache clean --force \
+    && rm -rf \
+        /root/.cache/ms-playwright \
+        /opt/app-root/src/.cache/ms-playwright \
+        /usr/local/lib/node_modules/promptfoo/node_modules/@openai/codex-linux-* \
+        /usr/local/lib/node_modules/promptfoo/node_modules/@openai/codex-security \
+        /usr/local/lib/node_modules/promptfoo/node_modules/@anthropic-ai/claude-agent-sdk-linux-* \
+    && useradd -u 1001 -g 0 -M -d /app -s /sbin/nologin default
+
+COPY requirements.txt .
+RUN python -m pip install --no-cache-dir -r requirements.txt
+
+COPY main.py .
+
+RUN chown -R 1001:0 /app && chmod -R g+w /app
+
+ENV PYTHONUNBUFFERED=1 \
+    HOME=/tmp \
+    EVALHUB_MODE=k8s \
+    PROMPTFOO_DISABLE_REMOTE_GENERATION=1 \
+    PROMPTFOO_DISABLE_REDTEAM_REMOTE_GENERATION=1 \
+    PROMPTFOO_DISABLE_TELEMETRY=1 \
+    PROMPTFOO_DISABLE_UPDATE=1 \
+    PROMPTFOO_DISABLE_SHARING=1
+
+USER 1001
+
+ENTRYPOINT ["python", "main.py"]
