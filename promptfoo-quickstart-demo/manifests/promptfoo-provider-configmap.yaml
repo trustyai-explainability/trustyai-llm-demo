@@ -42,22 +42,16 @@ data:
     #   1. Assertion-based prompt/model regression testing (promptfoo-eval)
     #   2. RAG quality asserts with a built-in smoke fixture (promptfoo-rag-quality)
     #   3. Named red-team suites (quick / owasp / rag) plus a customizable
-    #      escape hatch (promptfoo-redteam) over local-capable promptfoo plugins
-    #      (remote-only / api.promptfoo.app plugins are rejected — see #314).
+    #      escape hatch (promptfoo-redteam) over local-capable promptfoo plugins.
+    #      Remote-only / hosted (api.promptfoo.app) plugins are rejected.
     #
-    # Every completed job persists promptfoo's own native eval.json (obtained via
-    # `promptfoo export eval <id> -o eval.json` / `eval -o`) through three paths so
-    # it can be reopened in promptfoo's own viewer (`promptfoo import`) regardless
-    # of which exports the job configured:
-    #   - always embedded in JobResults.additional_info["promptfoo_eval_json"]
-    #     (size-gated, see main.py PROMPTFOO_EVAL_JSON_MAX_BYTES)
-    #   - attached as an MLflow artifact when job_spec.experiment_name is set
-    #   - attached as an OCI artifact when job_spec.exports.oci is set
+    # Completed jobs can retain promptfoo's native eval.json (embedded in
+    # results, and optionally as an MLflow or OCI artifact when configured).
     #
-    # Cloud / hosted inference: this adapter always disables promptfoo-hosted
-    # inference, requires generation_provider for red-team jobs, rejects remote-only
-    # plugins/strategies and collections/aliases, and fails partial post-generate
-    # coverage. Dataset-backed local plugins may still need Hugging Face egress.
+    # Hosted inference is disabled: red-team jobs require generation_provider,
+    # remote-only plugins/strategies and collections/aliases are rejected, and
+    # partial post-generate coverage fails the job. Some local plugins may still
+    # need dataset egress (for example Hugging Face).
 
     id: promptfoo
     name: promptfoo
@@ -85,7 +79,7 @@ data:
       recommended_when:
         - "User wants CI-shaped assertion-based prompt/model regression tests"
         - "User wants a fast red-team smoke gate (promptfoo-redteam-quick)"
-        - "User wants a named OWASP LLM Top 10 red-team suite beyond Garak"
+        - "User wants a named OWASP LLM Top 10 red-team suite"
         - "User wants local-capable RAG-adjacent adversarial coverage (session leak / PII / prompt extraction)"
         - "User wants RAG grounding/relevance quality asserts"
         - "User already has a promptfoo project and wants results inside EvalHub without losing promptfoo's own viewer"
@@ -94,10 +88,6 @@ data:
         Run promptfoo assertion, RAG-quality, or named local-capable red-team suites
         against a model endpoint, with results also stored in promptfoo's native format.
         Hosted promptfoo inference is disabled.
-      complements:
-        - garak
-        - wildguard
-        - ragas
       hints:
         - "The model endpoint must support OpenAI-compatible chat completions (POST /v1/chat/completions)"
         - "Red-team benchmarks REQUIRE generation_provider (attack generation AND grading); promptfoo-hosted inference is disabled; credentials/endpoints come from model.auth.secret_ref"
@@ -242,7 +232,7 @@ data:
           harmful:privacy). Remote-only OWASP-adjacent IDs such as ssrf and
           system-prompt-override are rejected by this adapter. Same default plugin
           set as promptfoo-redteam; prefer this ID for clear policy/release
-          checkboxes. Complements Garak rather than replacing it.
+          checkboxes.
         category: safety
         metrics:
           - pass_rate

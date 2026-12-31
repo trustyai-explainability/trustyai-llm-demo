@@ -10,9 +10,8 @@
 #   oc new-project evalhub
 #   oc apply -f evalhub.yaml
 #
-# If you already have an EvalHub CR from the PyRIT demo, patch providers instead:
-#   oc patch evalhub evalhub -n evalhub --type merge \
-#     -p '{"spec":{"providers":["pyrit","promptfoo"]}}'
+# If EvalHub already exists, add promptfoo to spec.providers instead of
+# replacing the CR (include any existing providers in the patch array).
 #
 # Use single-tenancy for this demo (EvalHub + jobs in the same namespace).
 # Do NOT label the EvalHub namespace with evalhub.trustyai.opendatahub.io/tenant

@@ -137,13 +137,16 @@ oc apply -f manifests/evalhub.yaml
 oc get evalhub evalhub -n evalhub   # Ready should become True
 ```
 
-If EvalHub already exists from the [PyRIT quickstart](../pyrit-quickstart-demo/README.md),
-add promptfoo to the CR instead of replacing it:
+If an EvalHub instance already exists in the namespace, add promptfoo to its
+providers instead of replacing the CR:
 
 ```sh
 oc patch evalhub evalhub -n evalhub --type merge \
-  -p '{"spec":{"providers":["pyrit","promptfoo"]}}'
+  -p '{"spec":{"providers":["promptfoo"]}}'
 ```
+
+If other providers are already listed, include them in the patch array alongside
+`promptfoo`.
 
 If `oc apply` warns that `spec.tenancy` is unknown, your CRD schema is older
 than the operator’s tenancy guard: delete `tenancy` from the manifest, keep the
