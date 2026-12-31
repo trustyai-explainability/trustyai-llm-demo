@@ -7,6 +7,7 @@
 * [Garak Quickstart](./garak-quickstart-demo/README.md): Run Garak security scans on Kubeflow Pipelines to test LLMs for vulnerabilities.
 * [RAG Evaluation with RAGAS on EvalHub](./rag-eval-evalhub-demo/README.md): A two-stage plan for evaluating a RAG chatbot — answer correctness first, then retrieval diagnostics — with notebooks that run RAGAS through EvalHub.
 * [PyRIT Quickstart on EvalHub](./pyrit-quickstart-demo/README.md): Run Microsoft PyRIT adversarial scenarios against an OpenAI-compatible model via EvalHub.
+* [promptfoo Quickstart on EvalHub](./promptfoo-quickstart-demo/README.md): Run promptfoo assertion, RAG-quality, and red-team suites against an OpenAI-compatible model via EvalHub.
 
 
 ## 💂🏿‍♀️ Guardrail Demos 🛡️

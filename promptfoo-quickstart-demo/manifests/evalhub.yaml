@@ -1,0 +1,46 @@
+# EvalHub instance managed by the TrustyAI operator (promptfoo quickstart).
+#
+# Prerequisites:
+# - Red Hat OpenShift AI (or ODH) with the TrustyAI component set to "Managed"
+#   in the DataScienceCluster.
+# - The promptfoo provider ConfigMap applied in the operator namespace
+#   (see promptfoo-provider-configmap.yaml).
+#
+# Apply with:
+#   oc new-project evalhub
+#   oc apply -f evalhub.yaml
+#
+# If EvalHub already exists, add promptfoo to spec.providers instead of
+# replacing the CR (include any existing providers in the patch array).
+#
+# Use single-tenancy for this demo (EvalHub + jobs in the same namespace).
+# Do NOT label the EvalHub namespace with evalhub.trustyai.opendatahub.io/tenant
+# while leaving the default multi-tenancy mode — that triggers InvalidPlacement.
+# See: https://eval-hub.github.io/architecture/single-tenancy/
+#
+# API clients still send X-Tenant set to this namespace (evalhub).
+apiVersion: trustyai.opendatahub.io/v1alpha1
+kind: EvalHub
+metadata:
+  name: evalhub
+  namespace: evalhub
+spec:
+  # Demo / single-team layout: serve only this namespace.
+  # If your CRD rejects this field (older schema), omit it AND do not add the
+  # tenant label on this namespace — default multi mode can still run jobs here.
+  tenancy: single
+  replicas: 1
+  database:
+    type: sqlite
+  providers:
+    - promptfoo
+  env:
+    - name: LOG_LEVEL
+      value: "INFO"
+    # Optional — platform MLflow (RHOAI). Only enable when
+    # spec.components.mlflowoperator.managementState is Managed; otherwise jobs
+    # that set experiment= fail. Leave EXPERIMENT_NAME empty in .env / notebook
+    # when this is unset. Path prefix /mlflow is required.
+    # ODH: https://mlflow.opendatahub.svc.cluster.local:8443/mlflow
+    # - name: MLFLOW_TRACKING_URI
+    #   value: "https://mlflow.redhat-ods-applications.svc.cluster.local:8443/mlflow"
